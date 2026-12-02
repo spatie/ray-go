@@ -74,7 +74,11 @@ func (e *Entry) Image(location string) *Entry {
 			e.err = err
 			return e
 		}
-		location = (&url.URL{Scheme: "file", Path: filepath.ToSlash(path)}).String()
+		path = filepath.ToSlash(path)
+		if !strings.HasPrefix(path, "/") {
+			path = "/" + path
+		}
+		location = (&url.URL{Scheme: "file", Path: path}).String()
 	} else {
 		data := location
 		if strings.HasPrefix(data, "data:image/") {
