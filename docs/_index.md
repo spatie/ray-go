@@ -1,6 +1,6 @@
 ---
 title: v1
-slogan: {{description_quoted}}
-githubUrl: https://github.com/{{owner}}/{{repository}}
+slogan: "Debug with Ray to fix problems faster"
+githubUrl: https://github.com/spatie/ray-go
 branch: main
 ---
