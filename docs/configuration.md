@@ -6,16 +6,18 @@ weight: 4
 By default, Ray is listening on `localhost:23517`. You can configure another host and port using `Config`. Start with `DefaultConfig`, change settings, then create an explicit client.
 
 ```go
-cfg := ray.DefaultConfig()
-cfg.Host = "localhost"
-cfg.Port = 23517
-cfg.ProjectName = "My project"
-cfg.ReportErrors = true
-client, err := ray.New(cfg)
-if err != nil {
-    log.Fatal(err)
+func debug(ctx context.Context) error {
+    cfg := ray.DefaultConfig()
+    cfg.Host = "localhost"
+    cfg.Port = 23517
+    cfg.ProjectName = "My project"
+    cfg.ReportErrors = true
+    client, err := ray.New(cfg)
+    if err != nil {
+        return err
+    }
+    return client.Send(ctx, "configured").Err()
 }
-client.Send(ctx, "configured")
 ```
 
 The default settings are:
@@ -38,16 +40,18 @@ The default settings are:
 Load environment variables explicitly with `ConfigFromEnv`, then apply your code settings afterward:
 
 ```go
-cfg, err := ray.ConfigFromEnv()
-if err != nil {
-    log.Fatal(err)
+func debugFromEnv(ctx context.Context) error {
+    cfg, err := ray.ConfigFromEnv()
+    if err != nil {
+        return err
+    }
+    cfg.ProjectName = "Code overrides the environment"
+    client, err := ray.New(cfg)
+    if err != nil {
+        return err
+    }
+    return client.Send(ctx, "configured").Err()
 }
-cfg.ProjectName = "Code overrides the environment"
-client, err := ray.New(cfg)
-if err != nil {
-    log.Fatal(err)
-}
-client.Send(ctx, "configured")
 ```
 
 Supported variables are `RAY_HOST`, `RAY_PORT`, `RAY_ENABLED`, `RAY_PROJECT_NAME`, `RAY_REMOTE_PATH`, `RAY_LOCAL_PATH` and `RAY_ALWAYS_SEND_RAW_VALUES`. Booleans accept `true`, `false`, `1` or `0`. Ports must be from 1 through 65535. Invalid settings return errors naming the variable without echoing its value. The package does not execute PHP settings files.
@@ -57,14 +61,16 @@ Supported variables are `RAY_HOST`, `RAY_PORT`, `RAY_ENABLED`, `RAY_PROJECT_NAME
 Map remote source paths to local editor paths:
 
 ```go
-cfg := ray.DefaultConfig()
-cfg.RemotePath = "/var/www/my-project"
-cfg.LocalPath = "/Users/freek/my-project"
-client, err := ray.New(cfg)
-if err != nil {
-    log.Fatal(err)
+func debugRemote(ctx context.Context) error {
+    cfg := ray.DefaultConfig()
+    cfg.RemotePath = "/var/www/my-project"
+    cfg.LocalPath = "/Users/freek/my-project"
+    client, err := ray.New(cfg)
+    if err != nil {
+        return err
+    }
+    return client.Send(ctx, "remote").Err()
 }
-client.Send(ctx, "remote")
 ```
 
 Only a matching prefix is replaced, in both origins and stack frames. Transport is unencrypted HTTP. Keep the Ray port private and use an SSH tunnel for remote debugging. The default transport does not follow redirects or use environment HTTP proxies. A send attempts delivery directly, without PHP's cached availability probe.
@@ -88,24 +94,26 @@ PHP's custom client, origin factory, payload finder and request hooks have per-c
 All callbacks may run concurrently. Synchronize callback-owned mutable state. Do not mutate requests after returning them to a transport or callback. Custom transports must honor the supplied context. The configured timeout applies to the built-in HTTP transport. A replacement transport owns its own timeout policy.
 
 ```go
-cfg := ray.DefaultConfig()
-cfg.PayloadFinder = func(value any) (ray.Payload, bool, error) {
-    if text, ok := value.(string); ok {
-        return ray.Payload{Type: "custom", Content: map[string]any{
-            "content": strings.ToUpper(text), "label": "Uppercase",
-        }}, true, nil
+func debugCustom(ctx context.Context) error {
+    cfg := ray.DefaultConfig()
+    cfg.PayloadFinder = func(value any) (ray.Payload, bool, error) {
+        if text, ok := value.(string); ok {
+            return ray.Payload{Type: "custom", Content: map[string]any{
+                "content": strings.ToUpper(text), "label": "Uppercase",
+            }}, true, nil
+        }
+        return ray.Payload{}, false, nil
     }
-    return ray.Payload{}, false, nil
+    cfg.BeforeSend = func(request *ray.Request) error {
+        request.Meta["tenant"] = "Spatie"
+        return nil
+    }
+    client, err := ray.New(cfg)
+    if err != nil {
+        return err
+    }
+    return client.Send(ctx, "customized").Err()
 }
-cfg.BeforeSend = func(request *ray.Request) error {
-    request.Meta["tenant"] = "Spatie"
-    return nil
-}
-client, err := ray.New(cfg)
-if err != nil {
-    log.Fatal(err)
-}
-client.Send(ctx, "customized")
 ```
 
 This example also imports `strings`. Custom payload content follows the [Ray protocol](https://myray.app/docs/developing-ray-libraries/payload). Unlike PHP's static callbacks, configuration on one client does not leak into other clients. This package has no models, jobs or profiles to replace.

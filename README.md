@@ -27,22 +27,12 @@ No PHP installation, framework or third-party Go dependency is needed.
 ## Usage
 
 ```go
-package main
-
-import (
-    "context"
-    "log"
-
-    ray "github.com/spatie/ray-go"
-)
-
-func main() {
-    err := ray.Send(context.Background(), "Hello world", true).Green().Label("Go").Err()
-    if err != nil {
-        log.Print(err)
-    }
+func debug(ctx context.Context) error {
+    return ray.Send(ctx, "Hello world", true).Green().Label("Go").Err()
 }
 ```
+
+Import `context` and `ray "github.com/spatie/ray-go"`.
 
 Keep the returned entry to update a message. Check `Err()` at the end of a chain. Output is best-effort when the app is closed. Serialization, hook and context errors are still reported.
 

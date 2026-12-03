@@ -5,17 +5,15 @@ weight: 3
 
 This page covers sending values to Ray, formatting output and controlling a debugging session. See the [method reference](reference.md) for an overview of methods.
 
-Examples below use an explicit `client` and `ctx`. Set them up once:
+For a quick message, use the shared default client:
 
 ```go
-ctx := context.Background()
-client, err := ray.New(ray.DefaultConfig())
-if err != nil {
-    log.Fatal(err)
+func debug(ctx context.Context) error {
+    return ray.Send(ctx, "Hello world").Green().Err()
 }
 ```
 
-Import `context`, `log` and `ray "github.com/spatie/ray-go"`. The date example also imports `time`. Check `.Err()` at the end of each chain. The first error is retained and later methods on that entry do not send anything. New entries have independent error state.
+Import `context` and `ray "github.com/spatie/ray-go"`. The reference snippets below use a `*ray.Client` named `client` and a `context.Context` named `ctx`. Create an explicit client as shown in [configuration](configuration.md) when you need isolated settings or state. Logging examples also import `log`, and the date example imports `time`. Check `.Err()` at the end of each chain in your application and return the error to the caller. The first error is retained and later methods on that entry do not send anything. New entries have independent error state.
 
 ## Basic output
 
