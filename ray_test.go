@@ -331,7 +331,7 @@ func TestTransportQueriesCancellationAndPause(t *testing.T) {
 				case r.URL.Path == "/windows":
 					fmt.Fprint(w, `["main"]`)
 				default:
-					http.Error(w, "bad query", 503)
+					http.Error(w, "bad query", http.StatusServiceUnavailable)
 				}
 			}))
 			defer server.Close()

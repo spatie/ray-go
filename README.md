@@ -52,7 +52,11 @@ See the [documentation](https://spatie.be/docs/ray-go/v1/introduction), [reposit
 
 ```sh
 go test -race ./...
+go vet ./...
+staticcheck ./...
 ```
+
+Install Staticcheck with `go install honnef.co/go/tools/cmd/staticcheck@latest`. Protocol tests use local HTTP servers and do not require the Ray desktop app.
 
 ## Changelog
 
