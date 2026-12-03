@@ -6,6 +6,12 @@
 
 This package can be installed in any Go application to send debug output to [Ray](https://myray.app), the desktop debugging app from [Spatie](https://spatie.be/).
 
+Ray is a desktop debugging app that keeps the instant feedback you get from console output but lets you use the same debugging syntax across frameworks and languages.
+
+- Send strings, maps, structs, HTML and images to Ray.
+- Measure performance and pause execution in Go.
+- Use themes to match your editor.
+
 ## Support us
 
 [<img src="https://spatie.be/github-ad-image/ray-go.jpg" alt="Support Spatie's open source work" width="419px" />](https://spatie.be/github-ad-click/ray-go)
@@ -28,7 +34,7 @@ No PHP installation, framework or third-party Go dependency is needed.
 
 ```go
 func debug(ctx context.Context) error {
-    return ray.Send(ctx, "Hello world", true).Green().Label("Go").Err()
+	return ray.Send(ctx, "Hello world", true).Green().Label("Go").Err()
 }
 ```
 
@@ -36,7 +42,7 @@ Import `context` and `ray "github.com/spatie/ray-go"`.
 
 Keep the returned entry to update a message. Check `Err()` at the end of a chain. Output is best-effort when the app is closed. Serialization, hook and context errors are still reported.
 
-See the [documentation](https://spatie.be/docs/ray-go/v1/introduction), [repository guides](docs/introduction.md) and [PHP compatibility notes](PARITY.md). Explicit clients support replacement transports, payload finders, origin factories and request hooks.
+You can find the full documentation for using Ray with Go [on our documentation site](https://spatie.be/docs/ray-go/v1/introduction).
 
 ## Testing
 

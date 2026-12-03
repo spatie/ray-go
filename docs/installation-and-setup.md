@@ -16,10 +16,9 @@ go get github.com/spatie/ray-go@v0.1.0
 Open Ray, then send your first message:
 
 ```go
-err := ray.Send(context.Background(), "Hello world").Green().Err()
-if err != nil {
-    log.Print(err)
+func debug(ctx context.Context) error {
+	return ray.Send(ctx, "Hello world").Green().Err()
 }
 ```
 
-Import `context`, `log` and `github.com/spatie/ray-go`. Ray listens on `localhost:23517` by default. See [configuration](configuration.md) for remote hosts and path mapping. No PHP installation or framework is required.
+Import `context` and `ray "github.com/spatie/ray-go"`. Ray listens on `localhost:23517` by default. See [configuration](configuration.md) for remote hosts and path mapping.

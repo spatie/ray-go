@@ -1,33 +1,29 @@
 ---
 title: Using Ray with Go
-weight: 3
+weight: 4
 ---
-
-This page covers sending values to Ray, formatting output and controlling a debugging session. See the [method reference](reference.md) for an overview of methods.
-
-For a quick message, use the shared default client:
-
-```go
-func debug(ctx context.Context) error {
-    return ray.Send(ctx, "Hello world").Green().Err()
-}
-```
-
-Import `context` and `ray "github.com/spatie/ray-go"`. The reference snippets below use a `*ray.Client` named `client` and a `context.Context` named `ctx`. Create an explicit client as shown in [configuration](configuration.md) when you need isolated settings or state. Logging examples also import `log`, and the date example imports `time`. Check `.Err()` at the end of each chain in your application and return the error to the caller. The first error is retained and later methods on that entry do not send anything. New entries have independent error state.
 
 ## Basic output
 
-To display something in Ray, use `Send`. It accepts many different data types: strings, arrays, structs, maps, and more.
+To display something in Ray, use `Send`. It accepts strings, arrays, structs, maps, and more.
 
 ```go
-client.Send(ctx, "Hello world").Green()
-client.Send(ctx, map[string]int{"a": 1, "b": 2}).Color("red")
-client.Send(ctx, "as", "many", "arguments", "as", "you", "like")
+func debug(ctx context.Context) error {
+	return ray.Send(ctx, "Hello world").Green().Err()
+}
 ```
 
-Multiple arguments are displayed as separate messages in the same entry. `ray.Send(ctx, values...)` uses a shared process-wide default client. Explicit clients keep configuration and state isolated.
+Import `context` and `ray "github.com/spatie/ray-go"`. The examples below take a client created with `ray.New(ray.DefaultConfig())`. Return `Err()` at the end of a chain to handle errors.
 
-Go values use `encoding/json`. Structs, maps, arrays and slices use Ray's JSON renderer rather than Symfony VarDumper HTML. Only exported struct fields are serialized. JSON tags and `json.Marshaler` work as usual. Use `Debug` for channels, functions and other values that JSON cannot serialize. Functions passed to `Send` are not executed.
+You can pass as many arguments as you like. They will all be displayed in Ray.
+
+```go
+func debugValues(ctx context.Context, client *ray.Client) error {
+	return client.Send(ctx, "Hello world", map[string]int{"a": 1, "b": 2}).Err()
+}
+```
+
+Go values use `encoding/json`. Only exported struct fields are displayed. Use `Debug` for values such as channels that JSON cannot encode.
 
 ## Customizing output
 
@@ -35,42 +31,32 @@ Ray has some useful methods that you can use to add more context or differentiat
 
 ### Expanding arrays and objects
 
-Use `Expand` to open a depth, a named key, or dot-separated nested keys. `ExpandAll` requests all levels.
+Use `Expand` to expand a depth or specific keys. `ExpandAll` expands all levels. These methods work with expandable renderers. The desktop app controls native JSON expansion.
 
 ```go
-entry := client.Send(ctx, map[string]any{"myKey": map[string]int{"nestedKey": 1}})
-entry.Expand()
-entry.Expand(3)
-entry.Expand("myKey", "anotherKey")
-entry.Expand("myKey.nestedKey")
-entry.ExpandAll()
+func expand(ctx context.Context, client *ray.Client) error {
+	return client.Send(ctx, "value").Expand(3).Expand("myKey.nestedKey").Err()
+}
 ```
-
-These commands target compatible expandable renderers, including custom HTML payloads. The desktop app controls native JSON expansion.
 
 ### Using colors
 
-You can colorize things you sent to Ray by using one of the color functions.
+You can colorize things you send to Ray with `Green`, `Orange`, `Red`, `Blue`, `Purple` or `Gray`.
 
 ```go
-client.Send(ctx, "this is green").Green()
-client.Send(ctx, "this is yellow").Yellow()
-client.Send(ctx, "this is red").Red()
-client.Send(ctx, "this is blue").Blue()
-client.Send(ctx, "this is purple").Purple()
-client.Send(ctx, "this is gray").Gray()
+func color(ctx context.Context, client *ray.Client) error {
+	return client.Send(ctx, "this is green").Green().Err()
+}
 ```
-
-`Yellow` sends Ray's orange color. `Grey` is an alias for `Gray`.
 
 ### Using sizes
 
-Ray can display things in different sizes.
+Ray can display things in different sizes. Use `Small` or `Large` to change the size.
 
 ```go
-client.Send(ctx, "small").Small()
-client.Send(ctx, "regular")
-client.Send(ctx, "large").Large()
+func size(ctx context.Context, client *ray.Client) error {
+	return client.Send(ctx, "large").Large().Err()
+}
 ```
 
 ### Adding a label
@@ -78,7 +64,9 @@ client.Send(ctx, "large").Large()
 You can customize the label displayed next to an item with `Label`.
 
 ```go
-client.Send(ctx, []string{"John", "Paul", "George", "Ringo"}).Label("Beatles")
+func label(ctx context.Context, client *ray.Client) error {
+	return client.Send(ctx, []string{"John", "Paul", "George", "Ringo"}).Label("Beatles").Err()
+}
 ```
 
 ### Displaying a table
@@ -86,44 +74,42 @@ client.Send(ctx, []string{"John", "Paul", "George", "Ringo"}).Label("Beatles")
 You can send a map, struct, array or slice to Ray with `Table`. Pass an empty label to use "Table".
 
 ```go
-client.Entry(ctx).Table(map[string]any{"First": "First value", "Second": 2}, "")
-client.Entry(ctx).Table([]string{"John", "Paul", "George", "Ringo"}, "Beatles")
+func table(ctx context.Context, client *ray.Client) error {
+	return client.Entry(ctx).Table([]string{"John", "Paul", "George", "Ringo"}, "Beatles").Err()
+}
 ```
-
-Nested cells use escaped, preformatted JSON. Scalar table input returns an error.
 
 ## Output formats
 
 ### Working with JSON
 
-Want to display the JSON representation of anything you'd like in Ray? Use `ToJSON`. You can provide any value that `encoding/json` can marshal. Both `ToJSON` and `JSON` accept multiple values.
+Want to display the JSON representation of a value in Ray? Use `ToJSON`. Use `JSON` if you already have a JSON string. Invalid JSON returns an error.
 
 ```go
-client.Entry(ctx).ToJSON(map[string]any{"a": 1, "b": map[string]int{"c": 3}}, []int{4, 5})
-client.Entry(ctx).JSON(`{"a":1,"b":{"c":3}}`, `[4,5]`)
+func jsonOutput(ctx context.Context, client *ray.Client) error {
+	return client.Entry(ctx).ToJSON(map[string]int{"a": 1}).JSON(`{"b":2}`).Err()
+}
 ```
-
-`JSON` accepts valid JSON strings. Invalid input returns an error rather than displaying null as PHP does. Go's map ordering and Unicode and slash escaping differ from PHP's `json_encode`, but the values are preserved.
 
 ### Working with XML
 
 You can send a valid XML string to Ray with `XML`. It will be displayed as formatted XML.
 
 ```go
-client.Entry(ctx).XML("<one><two><three>3</three></two></one>")
+func xmlOutput(ctx context.Context, client *ray.Client) error {
+	return client.Entry(ctx).XML("<one><two>2</two></one>").Err()
+}
 ```
-
-Formatting uses `encoding/xml`, so namespace prefixes, declarations and empty-element formatting can differ from PHP DOM. Invalid documents return an error. External entities are not resolved.
 
 ### Working with dates
 
-Go uses `time.Time` instead of Carbon. `Send` recognizes `time.Time` and `*time.Time` and uses Ray's date renderer. `Date` accepts a pointer, including nil.
+You can send a `time.Time` to Ray. `Date` also accepts a pointer to a time, or nil.
 
 ```go
-now := time.Now()
-client.Send(ctx, now)
-client.Entry(ctx).Date(&now)
-client.Entry(ctx).Date(nil)
+func date(ctx context.Context, client *ray.Client) error {
+	now := time.Now()
+	return client.Entry(ctx).Date(&now).Err()
+}
 ```
 
 ### Working with files
@@ -131,50 +117,49 @@ client.Entry(ctx).Date(nil)
 You can display the contents of any UTF-8 text file in Ray with `File`.
 
 ```go
-client.Entry(ctx).File("somefile.txt")
+func file(ctx context.Context, client *ray.Client) error {
+	return client.Entry(ctx).File("somefile.txt").Err()
+}
 ```
-
-A missing file produces a message in Ray. Other read errors and invalid UTF-8 are returned. Text is HTML-escaped.
 
 ### Displaying images
 
-To display an image, call `Image` and pass a filename, URL, or a valid base64-encoded image as its only argument.
+To display an image, call `Image` with a filename, URL or base64-encoded PNG.
 
 ```go
-client.Entry(ctx).Image("https://placekitten.com/200/300")
-client.Entry(ctx).Image("/home/user/kitten.jpg")
-client.Entry(ctx).Image("data:image/png;base64,aGVsbG8=")
-client.Entry(ctx).Image("aGVsbG8=")
+func image(ctx context.Context, client *ray.Client) error {
+	return client.Entry(ctx).Image("https://placekitten.com/200/300").Err()
+}
 ```
-
-The short base64 examples show transport syntax, not valid image bytes. Supply PNG image data when displaying one. Base64 input uses an `image/png` prefix. Existing filenames become escaped absolute file URLs. Quotes and ampersands in image locations are HTML-escaped rather than discarded.
 
 ### Displaying a link
 
-You can render a clickable link in Ray by using `Link`. Pass an empty label to use the URL.
+You can render a clickable link in Ray with `Link`. Pass an empty label to use the URL.
 
 ```go
-client.Entry(ctx).Link("spatie.be", "")
-client.Entry(ctx).Link("spatie.be", "Spatie homepage")
+func link(ctx context.Context, client *ray.Client) error {
+	return client.Entry(ctx).Link("spatie.be", "Spatie homepage").Err()
+}
 ```
-
-We assume that `spatie.be` means `https://spatie.be`. URLs and labels are escaped, so markup is not interpreted. The PHP `url` spelling is omitted in favor of `Link`.
 
 ### Rendering HTML
 
-To render a piece of trusted HTML directly in Ray, you can use `HTML`.
+To render a piece of trusted HTML directly in Ray, use `HTML`.
 
 ```go
-client.Entry(ctx).HTML("<b>Bold string</b>")
+func htmlOutput(ctx context.Context, client *ray.Client) error {
+	return client.Entry(ctx).HTML("<b>Bold string</b>").Err()
+}
 ```
 
 ### Displaying text content
 
-To display raw text while preserving whitespace formatting, use `Text`. If the text contains HTML, it will be displayed as-is and is not rendered.
+Use `Text` to preserve whitespace and display HTML as text rather than render it.
 
 ```go
-client.Entry(ctx).Text("<em>this string is html encoded</em>")
-client.Entry(ctx).Text("  whitespace formatting\n   is preserved as well.")
+func text(ctx context.Context, client *ray.Client) error {
+	return client.Entry(ctx).Text("<em>this string is html encoded</em>").Err()
+}
 ```
 
 ## Inspecting values
@@ -184,109 +169,89 @@ client.Entry(ctx).Text("  whitespace formatting\n   is preserved as well.")
 To quickly send the Go type name of a value to Ray, use `TypeName`.
 
 ```go
-client.Entry(ctx).TypeName(struct{ Company string }{"Spatie"})
+func typeName(ctx context.Context, client *ray.Client, value any) error {
+	return client.Entry(ctx).TypeName(value).Err()
+}
 ```
-
-### Displaying private properties and methods
-
-Go does not support PHP's `invade` behavior without unsafe access. This package does not bypass Go visibility. Use a method on your own type to return the information you want to debug.
 
 ### Showing raw values
 
-Use `Raw` to bypass specialized boolean, null and date rendering and your payload finder. Structured values use escaped, preformatted JSON. `Debug` uses Go's `%#v` formatting instead of JSON.
+Use `Raw` to display values without the specialized boolean, null and date renderers.
 
 ```go
-client.Entry(ctx).Raw(true, nil, map[string]int{"value": 3})
-client.Entry(ctx).Debug(make(chan int))
+func raw(ctx context.Context, client *ray.Client) error {
+	return client.Entry(ctx).Raw(true, nil).Err()
+}
 ```
 
-### Showing runtime info
-
-PHP INI inspection is not applicable to Go. Request metadata includes the Go runtime version. Send selected `runtime` values explicitly if you need more detail.
+Go does not support PHP's `invade` method or PHP INI inspection. Send the information you need from your own type or the `runtime` package instead.
 
 ## Caller and stack trace
 
 ### See the caller of a function
 
-Sometimes you want to know where your code is being called. You can determine that by using `Caller`. To see the entire backtrace, use `Trace(0, 0)`. Its arguments are the offset and limit. A nonpositive limit includes all remaining frames.
+Sometimes you want to know where your code is being called. Use `Caller` to see the caller or `Trace` to see the backtrace. Pass an offset and a limit to `Trace`. A limit of zero includes all remaining frames.
 
 ```go
-client.Entry(ctx).Caller()
-client.Entry(ctx).Trace(0, 0)
-client.Entry(ctx).Trace(1, 5)
+func trace(ctx context.Context, client *ray.Client) error {
+	return client.Entry(ctx).Caller().Trace(0, 0).Err()
+}
 ```
-
-Origins use the Go callsite, not the library's internal methods. Stack frames use Go function names. Remote paths are mapped in both origins and traces.
 
 ## Measuring and counting
 
 ### Counting execution times
 
-You can display a count of how many times a piece of code was called using `Count`. Pass a name to share a counter, or an empty name to use the callsite.
+You can display a count of how many times a piece of code was called with `Count`. Pass a name to share a counter, or an empty name to use the callsite.
 
 ```go
-for i := 0; i < 4; i++ {
-    client.Entry(ctx).Count("first")
+func count(ctx context.Context, client *ray.Client) error {
+	return client.Entry(ctx).Count("first").Err()
 }
-count := client.CounterValue("first")
-log.Print(count)
-client.ClearCounters()
 ```
 
-Each counter updates the same entry in Ray until counters are cleared.
+Use `CounterValue` to read the count and `ClearCounters` to reset the counters.
 
 ### Measuring performance
 
-You can use `Measure` to display runtime. When `Measure` is called again, the time between this and the previous call is also displayed. An empty name selects the default timer.
+You can use `Measure` to display runtime. When called again with the same name, it also displays the time since the previous call. `MeasureFunc` measures a function.
 
 ```go
-client.Entry(ctx).Measure("")
-client.Entry(ctx).Measure("")
-client.Entry(ctx).MeasureFunc(func() {
-    // Do some work.
-})
-client.StopTime("default")
-client.StopTime("")
+func measure(ctx context.Context, client *ray.Client, work func()) error {
+	return client.Entry(ctx).MeasureFunc(work).Err()
+}
 ```
-
-Durations use a monotonic clock and are sent in milliseconds. Symfony's peak heap measurements have no direct Go equivalent, so their required protocol fields are zero. `StopTime("")` resets all timers. Callback panics are not intercepted.
 
 ## Limiting output
 
 ### Limiting the number of sent payloads
 
-To limit the number of requests sent by a particular callsite, use `Limit`. It works well for debugging loops.
+To limit the number of requests sent by a particular callsite, use `Limit`. It works well for debugging loops. Each chained request, including a color or label, counts towards the limit.
 
 ```go
-for i := 0; i < 10; i++ {
-    client.Entry(ctx).Limit(3).Send(i)
-    client.Entry(ctx).Limit(6).Send(i)
+func limited(ctx context.Context, client *ray.Client, value any) error {
+	return client.Entry(ctx).Limit(3).Send(value).Err()
 }
 ```
 
-If the limit is negative or zero, limiting is disabled. Every chained request, including colors and labels, consumes one allowance. The first limit configured at a source location is retained for that client's lifetime.
-
 ### Using a rate limiter
 
-A rate limiter reduces the number of sent requests. Configure it on the client:
+A rate limiter reduces the number of sent requests. Use `Max` to set the total or `PerSecond` to set the number per second. `ClearRateLimits` removes both limits.
 
 ```go
-client.Max(10)
-client.PerSecond(10)
-client.Send(ctx, "limited output")
-client.ClearRateLimits()
+func rateLimited(ctx context.Context, client *ray.Client) error {
+	client.PerSecond(10)
+	return client.Send(ctx, "limited output").Err()
+}
 ```
-
-Zero permits no requests. A negative value disables the selected rate limit. Per-second limits use a sliding one-second window. Ray receives one notification when a limit is reached. A successful window recovery allows another notification later. Failed network attempts also consume allowances.
 
 ### Sending a payload once
 
-To only send a payload once from a source location, use `Once`. It accepts optional values, or limits the next chained request.
+To only send a payload once from a source location, use `Once`.
 
 ```go
-for i := 0; i < 10; i++ {
-    client.Entry(ctx).Once(i)
-    client.Entry(ctx).Once().HTML("<strong>Once</strong>")
+func once(ctx context.Context, client *ray.Client, value any) error {
+	return client.Entry(ctx).Once(value).Err()
 }
 ```
 
@@ -294,138 +259,129 @@ for i := 0; i < 10; i++ {
 
 ### Conditionally showing items
 
-`ShowIf` removes the entry when its condition is false. `RemoveWhen` removes it when its condition is true. Use normal Go expressions and functions to evaluate conditions.
+Use `ShowIf` to remove an entry when its condition is false. `RemoveWhen` removes it when its condition is true.
 
 ```go
-client.Send(ctx, "will be shown").ShowIf(true)
-client.Send(ctx, "will be removed").RemoveWhen(true)
+func show(ctx context.Context, client *ray.Client, visible bool) error {
+	return client.Send(ctx, "value").ShowIf(visible).Err()
+}
 ```
 
 ### Conditionally sending items to Ray
 
-Use `When` to gate all following sends. A later call replaces the gate. A callback does not change the gate for following methods.
+Use `When` to send items only when a condition is true.
 
 ```go
-client.Entry(ctx).When(false).Text("not sent").When(true).Text("sent")
-client.Send(ctx, "value").When(true, func(entry *ray.Entry) {
-    entry.Large()
-}).Green()
+func conditional(ctx context.Context, client *ray.Client, enabled bool) error {
+	return client.Entry(ctx).When(enabled).Text("sent when enabled").Err()
+}
 ```
 
 ## Handling exceptions
 
 ### Displaying errors
 
-You can display information about a Go error in Ray with `Exception`. It sends the error type, message, metadata and an observation-site stack, then colors the entry red. Nil errors are ignored.
+You can display information about a Go error with `Exception`.
 
 ```go
-client.Entry(ctx).Exception(errors.New("test"), map[string]any{"job": "import"})
+func showError(ctx context.Context, client *ray.Client, err error) error {
+	return client.Entry(ctx).Exception(err, map[string]any{"job": "import"}).Err()
+}
 ```
-
-This example also imports `errors`. Go errors do not contain PHP throw-site snippets. Handle errors and panics with normal Go control flow. This library does not defer errors until shutdown or silently catch panics.
 
 ## Updating and removing items
 
 ### Updating displayed items
 
-You can update values that are already displayed in Ray. Hold on to the returned entry and call `Send` on it.
+You can update values already displayed in Ray. Keep the returned entry and call `Send` on it.
 
 ```go
-entry := client.Send(ctx, "counting down!")
-for number := 10; number > 0; number-- {
-    entry.Send(number)
+func update(ctx context.Context, client *ray.Client) error {
+	entry := client.Send(ctx, "counting down!")
+	for number := 10; number > 0; number-- {
+		entry.Send(number)
+	}
+	return entry.Err()
 }
-entry.Red().Large()
 ```
-
-All updates use the same UUID. Calling `client.Entry` or `client.Send` starts a new entry. Clients are safe to share between goroutines, but individual mutable entries are not. Share the client and create an entry per goroutine.
 
 ### Removing items
 
-To remove an item that is already displayed in Ray, call `Remove` on the returned entry. Use `Hide` to collapse it instead.
+To remove an item already displayed in Ray, call `Remove`. Use `Hide` to collapse it instead.
 
 ```go
-entry := client.Send(ctx, "will be removed")
-entry.Remove()
+func remove(ctx context.Context, client *ray.Client) error {
+	return client.Send(ctx, "will be removed").Remove().Err()
+}
 ```
 
 ## Execution control
 
 ### Pausing execution
 
-You can pause the current goroutine by using `Pause`. Press Continue in Ray to resume. Stop execution returns `ray.ErrStopExecutionRequested`. Propagate it to stop your operation. The library never kills your process.
+You can pause the current goroutine with `Pause`. Press Continue in Ray to resume. Stop execution returns `ray.ErrStopExecutionRequested`. Return that error to stop your operation. The library does not exit your process.
 
 ```go
-err := client.Entry(ctx).Pause().Err()
-if errors.Is(err, ray.ErrStopExecutionRequested) {
-    log.Print("Stopped from Ray")
+func pause(ctx context.Context, client *ray.Client) error {
+	return client.Entry(ctx).Pause().Err()
 }
 ```
 
-`Pause` polls once per second. Pass a cancellable context to avoid waiting indefinitely. Disabled, gated or limited entries do not poll locks. Network failure resumes execution in best-effort mode. Set `ReportErrors` to report it. The client never calls `os.Exit`, and there is no `die` or `rd` equivalent.
+Pass a cancellable context if you want to limit how long to wait.
 
 ## Flow helpers
 
 ### Returning items
 
-To send something to Ray and return that same typed value, use the generic `Pass` function. This is handy when debugging return values.
+To send something to Ray and return that same value, use `Pass`.
 
 ```go
-value, err := ray.Pass(ctx, client, "return value")
-log.Print(value, err)
+func pass(ctx context.Context, client *ray.Client) (string, error) {
+	return ray.Pass(ctx, client, "return value")
+}
 ```
 
 ## Custom functions
 
-Use ordinary Go functions instead of dynamically registered PHP macros. `SendCustom` displays custom content and a label. `SendRequest` accepts protocol payloads and metadata. See [configuration](configuration.md) for custom transport, payload selection, origin factories and request hooks.
+Use ordinary Go functions instead of PHP macros. `SendCustom` displays custom content and a label.
 
 ```go
-client.Entry(ctx).SendCustom("my custom content", "hey")
-client.Entry(ctx).SendRequest([]ray.Payload{
-    {Type: "custom", Content: map[string]any{"content": "extension", "label": "Custom"}},
-}, map[string]any{"source": "my package"})
+func custom(ctx context.Context, client *ray.Client) error {
+	return client.Entry(ctx).SendCustom("my custom content", "hey").Err()
+}
 ```
 
 ## Managing the Ray app
 
 ### Creating a new screen
 
-You can use `NewScreen` or `ClearScreen` to programmatically create a new screen. Your previous messages are automatically saved and moved to the message archive. Pass an empty name for an unnamed screen.
+Use `NewScreen` or `ClearScreen` to create a new screen. Your previous messages are moved to the message archive. Pass an empty name for an unnamed screen.
 
 ```go
-client.Entry(ctx).NewScreen("")
-client.Entry(ctx).NewScreen("My debug screen")
-client.Entry(ctx).ClearScreen()
-client.Entry(ctx).ClearAll()
-client.Entry(ctx).ScreenGreen()
+func screen(ctx context.Context, client *ray.Client) error {
+	return client.Entry(ctx).NewScreen("My debug screen").Err()
+}
 ```
-
-`ClearAll` also clears previous screens. Other screen color helpers are `ScreenOrange`, `ScreenRed`, `ScreenPurple`, `ScreenBlue` and `ScreenGray`.
 
 ### Showing and hiding the app
 
-You can show and hide the Ray app via code. `Windows` and `Theme` query the app and return its raw JSON response. Query errors are always reported.
+You can show and hide the Ray app with `ShowApp` and `HideApp`.
 
 ```go
-client.Entry(ctx).ShowApp()
-client.Entry(ctx).HideApp()
-windows, err := client.Windows(ctx)
-log.Print(string(windows), err)
-theme, err := client.Theme(ctx)
-log.Print(string(theme), err)
+func showApp(ctx context.Context, client *ray.Client) error {
+	return client.Entry(ctx).ShowApp().Err()
+}
 ```
 
 ### Enabling and disabling Ray
 
-You can enable and disable sending stuff to Ray with `Enable` and `Disable`. This affects all entries sharing the same client, not separately constructed clients.
+Use `Enable` and `Disable` to enable and disable sending to Ray for a client.
 
 ```go
-client.Send(ctx, "one")
-client.Disable()
-client.Send(ctx, "two")
-client.Enable()
-client.Send(ctx, "three")
-log.Print(client.Enabled())
+func enabled(ctx context.Context, client *ray.Client) error {
+	client.Enable()
+	return client.Send(ctx, "one").Err()
+}
 ```
 
 ## Fun stuff
@@ -435,7 +391,9 @@ log.Print(client.Enabled())
 You can use Ray to display a system notification.
 
 ```go
-client.Entry(ctx).Notify("This is my notification")
+func notify(ctx context.Context, client *ray.Client) error {
+	return client.Entry(ctx).Notify("This is my notification").Err()
+}
 ```
 
 ### Shooting confetti
@@ -443,5 +401,7 @@ client.Entry(ctx).Notify("This is my notification")
 For those times when success is to be celebrated.
 
 ```go
-client.Entry(ctx).Confetti()
+func confetti(ctx context.Context, client *ray.Client) error {
+	return client.Entry(ctx).Confetti().Err()
+}
 ```
